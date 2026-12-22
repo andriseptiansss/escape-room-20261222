@@ -6,7 +6,7 @@
 //   node serve.ts                                  play it in a browser
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError } from './vendor/makefun-game.ts';
@@ -15,11 +15,20 @@ import type { DossierCaps } from './vendor/makefun-game.ts';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+if (!existsSync(join(here, 'game', 'index.html'))) {
+  console.error('main.ts: game/index.html is missing next to this file - nothing to hand in');
+  process.exit(1);
+}
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
+let shotCount = 0;
 if (existsSync(join(here, 'screenshots'))) {
   cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+  shotCount = readdirSync(join(out, 'screenshots')).length;
+} else {
+  console.error('main.ts: warning - no screenshots/ folder next to this file, dossier will have none');
 }
 
 const caps: DossierCaps = {
@@ -33,7 +42,7 @@ const caps: DossierCaps = {
 try {
   const dossier = buildDossier(out, caps);
   writeFileSync(join(out, 'dossier.json'), dossier);
-  console.log('game/ + screenshots/ copied, dossier.json (' + dossier.length + ' bytes) written to ' + out);
+  console.log('game/ + ' + shotCount + ' screenshot(s) copied, dossier.json (' + dossier.length + ' bytes) written to ' + out);
 } catch (err) {
   if (err instanceof DossierError) {
     console.error('main.ts: no dossier.json written: ' + err.message);
